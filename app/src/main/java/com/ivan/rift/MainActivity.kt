@@ -26,7 +26,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         try {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            hideSystemBars()
             startGame()
         } catch (e: Throwable) {
             // Вместо мгновенного вылета показываем текст ошибки на экране
