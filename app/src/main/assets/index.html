@@ -5,37 +5,149 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Rift</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+:root{--accent:#7fd36b;--accent2:#ffe38a;--glass:rgba(8,18,12,.62)}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;color:#fff}
 canvas{display:block}
-#hud{position:fixed;top:14px;left:14px;color:#fff;font-size:17px;font-weight:600;text-shadow:0 2px 6px rgba(0,0,0,.55);pointer-events:none}
-#banner{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);color:#fff;font-size:24px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.6);opacity:0;transition:opacity .6s;pointer-events:none;text-align:center;width:90%}
-#hint{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.4);padding:9px 16px;border-radius:14px;font-size:14px;white-space:nowrap;transition:opacity 1.2s;pointer-events:none}
-#overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(30,60,30,.45),rgba(0,0,0,.82));color:#fff;text-align:center;padding:24px;box-sizing:border-box;z-index:10}
-#overlay h1{margin:0 0 10px;font-size:clamp(26px,7vw,44px);letter-spacing:3px;color:#e9ffd6;text-shadow:0 0 18px rgba(160,255,120,.5)}
-#overlay p{margin:0;max-width:340px;line-height:1.55;opacity:.88;font-size:16px}
-#startBtn{margin-top:26px;padding:15px 40px;font-size:18px;font-weight:700;border:0;border-radius:40px;background:linear-gradient(#b9f58f,#72c648);color:#10220c;cursor:pointer;box-shadow:0 6px 24px rgba(120,220,90,.4)}
-#joy{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);display:none;pointer-events:none}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+
+/* экраны меню */
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 30%,rgba(20,45,25,.35),rgba(0,0,0,.78));z-index:10}
+.screen.show{display:flex}
+.card{width:min(560px,100%);max-height:100%;overflow-y:auto;box-sizing:border-box;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:20px 24px;box-shadow:0 20px 60px rgba(0,0,0,.45);text-align:center}
+.logo{font-size:clamp(46px,11vw,80px);font-weight:900;letter-spacing:12px;margin:0;padding-left:12px;background:linear-gradient(90deg,#d9ffc0,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(160,255,120,.45))}
+.logo.small{font-size:clamp(30px,7vw,46px);letter-spacing:8px}
+.tag{opacity:.7;font-size:13px;letter-spacing:3px;margin:6px 0 18px;text-transform:uppercase}
+.btns{display:flex;flex-direction:column;gap:10px;min-width:250px;margin:0 auto}
+.btn{padding:13px 22px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;font-size:17px;font-weight:600;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(#bff59a,#6fc047);color:#0f200c;border:0;font-weight:800;box-shadow:0 8px 24px rgba(120,220,90,.35)}
+.btn.small{padding:8px 14px;font-size:14px;min-width:0}
+.foot{margin-top:16px;font-size:12px;opacity:.45}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.head h2{margin:0;flex:1;text-align:left;font-size:24px;letter-spacing:1px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+.row:last-child{border-bottom:0}
+.row label{font-size:16px}
+.row input[type=range]{width:170px;accent-color:#7fd36b}
+.val{min-width:28px;text-align:right;opacity:.85;font-weight:700}
+.toggle{width:54px;height:30px;border-radius:20px;background:#3a3f3a;border:0;position:relative;flex-shrink:0;transition:background .2s}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle.on{background:var(--accent)}
+.toggle.on::after{left:27px}
+.seg{display:flex;background:rgba(255,255,255,.08);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:#ddd;padding:8px 12px;border-radius:9px;font-size:14px;white-space:nowrap}
+.seg button.active{background:var(--accent);color:#10220c;font-weight:800}
+
+/* игровой интерфейс */
+#hud{position:fixed;top:12px;left:16px;font-size:16px;font-weight:800;line-height:1.5;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none;display:none;z-index:5}
+#hudScore{font-weight:700;opacity:.92}
+.ui{position:fixed;display:none;align-items:center;justify-content:center;z-index:5;color:#fff;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#pauseBtn{top:12px;right:12px;width:46px;height:46px;border-radius:50%;font-size:15px}
+#jumpBtn{right:28px;bottom:28px;width:96px;height:96px;border-radius:50%;border-width:2px;background:rgba(255,255,255,.14);font-weight:800;font-size:14px;letter-spacing:1px}
+#jumpBtn.left{right:auto;left:28px}
+body[data-state="play"] #hud{display:block}
+body[data-state="play"] #pauseBtn{display:flex}
+body[data-state="play"].touch #jumpBtn{display:flex}
+#banner{position:fixed;top:28%;left:50%;transform:translate(-50%,-50%);width:90%;text-align:center;font-size:24px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.7);opacity:0;transition:opacity .6s;pointer-events:none;z-index:4}
+#hint{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);padding:9px 16px;border-radius:14px;font-size:14px;white-space:nowrap;transition:opacity 1.2s;pointer-events:none;z-index:4}
+#joy{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);display:none;pointer-events:none;z-index:4}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.45)}
 </style>
 </head>
-<body>
-<div id="hud"></div>
+<body data-state="menu">
+
+<!-- Главное меню -->
+<div class="screen show" id="menu">
+  <div class="card">
+    <div class="logo">RIFT</div>
+    <div class="tag">ночной лес · светлячки · время</div>
+    <div class="btns">
+      <button class="btn primary" id="bPlay">Играть</button>
+      <button class="btn" id="bNew" style="display:none">Новая игра</button>
+      <button class="btn" id="bSettings">Настройки</button>
+    </div>
+    <div class="foot">Собери все светлячки и смотри, как меняется небо</div>
+  </div>
+</div>
+
+<!-- Настройки -->
+<div class="screen" id="settings">
+  <div class="card">
+    <div class="head">
+      <button class="btn small" id="bBack">← Назад</button>
+      <h2>Настройки</h2>
+    </div>
+    <div class="row">
+      <label>Чувствительность</label>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="range" id="sSens" min="0.3" max="2.5" step="0.1">
+        <span class="val" id="vSens"></span>
+      </div>
+    </div>
+    <div class="row">
+      <label>Инвертировать ось Y</label>
+      <button class="toggle" id="sInvert"></button>
+    </div>
+    <div class="row">
+      <label>Кнопка прыжка</label>
+      <div class="seg" id="sJump">
+        <button data-v="right">Справа</button>
+        <button data-v="left">Слева</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Тени</label>
+      <button class="toggle" id="sShadows"></button>
+    </div>
+    <div class="row">
+      <label>Скорость времени</label>
+      <div class="seg" id="sTime">
+        <button data-v="normal">1 мин = 1 ч</button>
+        <button data-v="fast">30 с = 1 ч</button>
+        <button data-v="stop">Стоп</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Пауза -->
+<div class="screen" id="pause">
+  <div class="card">
+    <div class="logo small">ПАУЗА</div>
+    <div class="btns" style="margin-top:18px">
+      <button class="btn primary" id="bResume">Продолжить</button>
+      <button class="btn" id="bPauseSettings">Настройки</button>
+      <button class="btn" id="bToMenu">В главное меню</button>
+    </div>
+  </div>
+</div>
+
+<!-- Игровой интерфейс -->
+<div id="hud"><div id="hudClock"></div><div id="hudScore"></div></div>
+<button class="ui" id="pauseBtn">❚❚</button>
+<button class="ui" id="jumpBtn">ПРЫЖОК</button>
 <div id="banner"></div>
 <div id="hint"></div>
 <div id="joy"><div id="knob"></div></div>
-<div id="overlay">
-  <h1>RIFT</h1>
-  <p id="ovText">Тихий вечерний лес. Найди все светлячки, спрятанные между деревьями.</p>
-  <button id="startBtn">Войти в лес</button>
-</div>
 
 <script type="module">
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
 const TAU = Math.PI * 2;
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+document.body.classList.toggle('touch', isTouch);
+
 const LAKE = { x: -30, z: 36, r: 22 };
-const SUN_DIR = new THREE.Vector3(0.55, 0.62, 0.38).normalize();
+const EYE = 1.7, GRAV = 24, JUMP_V = 8;
+const TOTAL_ORBS = 25;
+
+// ---------- настройки (сохраняются на телефоне) ----------
+const DEFAULTS = { sens: 1, invertY: false, jumpSide: 'right', shadows: true, timeMode: 'normal' };
+let settings = { ...DEFAULTS };
+try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('rift-settings') || '{}') }; } catch (e) {}
+function saveSettings() { try { localStorage.setItem('rift-settings', JSON.stringify(settings)); } catch (e) {} }
+// часов игрового времени в секунду: 1 мин = 1 час -> 1/60
+const TIME_RATE = { normal: 1 / 60, fast: 1 / 30, stop: 0 };
 
 // ---------- утилиты ----------
 let seed = 20261209;
@@ -43,6 +155,7 @@ function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483
 function rr(a, b) { return a + (b - a) * rnd(); }
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 function smooth(e0, e1, x) { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
 function makeGlow(colors) {
   const c = document.createElement('canvas');
@@ -76,7 +189,7 @@ function makeGrassTexture() {
   return tex;
 }
 
-// Ветер: покачивание инстансов (трава, листва, кусты)
+// ветер: покачивание инстансов
 const windU = { value: 0 };
 function addWind(mat, s) {
   mat.onBeforeCompile = (sh) => {
@@ -96,20 +209,19 @@ function addWind(mat, s) {
   mat.customProgramCacheKey = () => 'wind' + s;
 }
 
-// ---------- высота местности ----------
+// ---------- местность ----------
 function heightAt(x, z) {
   let h = Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.018) * 5
         + Math.sin(x * 0.047 - z * 0.039) * 2.2
         + Math.cos(z * 0.091 + x * 0.02) * 0.9
         + Math.sin(x * 0.13 + z * 0.11) * 0.35
         + 1.5;
-  h *= smooth(4, 16, Math.hypot(x, z));           // ровная поляна у спавна
+  h *= smooth(4, 16, Math.hypot(x, z));
   const d = Math.hypot(x - LAKE.x, z - LAKE.z);
-  h = h + (Math.max(h, 0.5) - h) * smooth(LAKE.r + 6, LAKE.r + 1, d); // берег
-  h = h + (-2 - h) * smooth(LAKE.r - 1, LAKE.r - 5, d);               // дно озера
+  h = h + (Math.max(h, 0.5) - h) * smooth(LAKE.r + 6, LAKE.r + 1, d);
+  h = h + (-2 - h) * smooth(LAKE.r - 1, LAKE.r - 5, d);
   return h;
 }
-
 function validSpot(x, z) {
   return Math.hypot(x, z) > 6 && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 2;
 }
@@ -138,33 +250,48 @@ scene.fog = new THREE.FogExp2(0xcfe7ef, 0.009);
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 900);
 camera.rotation.order = 'YXZ';
 
-// небо-градиент
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(800, 32, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      topC: { value: new THREE.Color(0x3f7fcf) },
-      horC: { value: new THREE.Color(0xcfe7ef) },
-      botC: { value: new THREE.Color(0x7fa27a) }
-    },
-    vertexShader: `varying vec3 vPos;
-      void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 topC; uniform vec3 horC; uniform vec3 botC; varying vec3 vPos;
-      void main(){
-        float h = normalize(vPos).y;
-        vec3 c = h > 0.0 ? mix(horC, topC, pow(h, 0.55)) : mix(horC, botC, min(1.0, -h * 5.0));
-        gl_FragColor = vec4(c, 1.0);
-      }`
-  })
-);
+// небо с градиентом и звёздами
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {
+    topC: { value: new THREE.Color(0x3f7fcf) },
+    horC: { value: new THREE.Color(0xcfe7ef) },
+    botC: { value: new THREE.Color(0x7fa27a) }
+  },
+  vertexShader: `varying vec3 vPos;
+    void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 topC; uniform vec3 horC; uniform vec3 botC; varying vec3 vPos;
+    void main(){
+      float h = normalize(vPos).y;
+      vec3 c = h > 0.0 ? mix(horC, topC, pow(h, 0.55)) : mix(horC, botC, min(1.0, -h * 5.0));
+      gl_FragColor = vec4(c, 1.0);
+    }`
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), skyMat);
 sky.renderOrder = -1;
 scene.add(sky);
 
+const starPos = new Float32Array(900 * 3);
+for (let i = 0; i < 900; i++) {
+  const el = rr(0.04, 1), a = rnd() * TAU, r = Math.sqrt(1 - el * el) * 700;
+  starPos[i * 3] = Math.cos(a) * r;
+  starPos[i * 3 + 1] = el * 700;
+  starPos[i * 3 + 2] = Math.sin(a) * r;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starsMat = new THREE.PointsMaterial({
+  color: 0xffffff, size: 1.8, sizeAttenuation: false,
+  transparent: true, opacity: 0, depthWrite: false, fog: false
+});
+const stars = new THREE.Points(starGeo, starsMat);
+sky.add(stars);
+
 // свет
-scene.add(new THREE.HemisphereLight(0xd6ecff, 0x3e5e2c, 1.0));
+const hemi = new THREE.HemisphereLight(0xd6ecff, 0x3e5e2c, 1.0);
+scene.add(hemi);
 const sunLight = new THREE.DirectionalLight(0xffe2a8, 2.3);
-sunLight.castShadow = true;
+sunLight.castShadow = settings.shadows;
 const shadowRes = isTouch ? 1024 : 2048;
 sunLight.shadow.mapSize.set(shadowRes, shadowRes);
 Object.assign(sunLight.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 280 });
@@ -180,8 +307,15 @@ const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
 sunGlow.scale.set(160, 160, 1);
 scene.add(sunGlow);
 
+const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: makeGlow(['rgba(240,245,255,1)', 'rgba(170,190,255,0.4)', 'rgba(150,170,255,0)']),
+  blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false
+}));
+moonGlow.scale.set(70, 70, 1);
+scene.add(moonGlow);
+
 // ---------- земля ----------
-const ground = (() => {
+(() => {
   const geo = new THREE.PlaneGeometry(400, 400, 180, 180).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
@@ -204,7 +338,6 @@ const ground = (() => {
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.receiveShadow = true;
   scene.add(mesh);
-  return mesh;
 })();
 
 // озеро
@@ -219,14 +352,9 @@ scene.add(water);
 const dummy = new THREE.Object3D();
 const col = new THREE.Color();
 
-// деревья
 const treeSpots = findSpots(760);
 const trees = treeSpots.map(s => ({
-  ...s,
-  H: rr(8, 14),
-  conifer: rnd() < 0.6,
-  rot: rnd() * TAU,
-  w: rr(0.85, 1.25)
+  ...s, H: rr(8, 14), conifer: rnd() < 0.6, rot: rnd() * TAU, w: rr(0.85, 1.25)
 }));
 trees.forEach(t => { t.trunkLen = t.H * (t.conifer ? 0.35 : 0.45); });
 const colliders = trees.map(t => ({ x: t.x, z: t.z, r: 0.5 }));
@@ -245,7 +373,6 @@ trees.forEach((t, i) => {
 });
 scene.add(trunkMesh);
 
-// хвойные: два яруса конуса
 const conifers = trees.filter(t => t.conifer);
 const coneGeo = new THREE.ConeGeometry(1, 1, 8, 1).translate(0, 0.5, 0);
 const coniferMat = new THREE.MeshLambertMaterial();
@@ -270,7 +397,6 @@ conifers.forEach((t, i) => {
 });
 scene.add(coniferMesh);
 
-// лиственные: округлые кроны
 const leafy = trees.filter(t => !t.conifer);
 const icoGeo = new THREE.IcosahedronGeometry(1, 1).translate(0, 1, 0);
 const leafMat = new THREE.MeshLambertMaterial();
@@ -289,7 +415,6 @@ leafy.forEach((t, i) => {
 });
 scene.add(leafMesh);
 
-// кусты
 const bushSpots = findSpots(320, 170);
 const bushGeo = new THREE.IcosahedronGeometry(1, 1).translate(0, 0.5, 0);
 const bushMat = new THREE.MeshLambertMaterial();
@@ -307,7 +432,6 @@ bushSpots.forEach((s, i) => {
 });
 scene.add(bushMesh);
 
-// камни
 const rockSpots = findSpots(180, 170);
 const rockGeo = new THREE.IcosahedronGeometry(1, 0);
 const rockMat = new THREE.MeshLambertMaterial({ flatShading: true });
@@ -326,12 +450,9 @@ rockSpots.forEach((s, i) => {
 });
 scene.add(rockMesh);
 
-// трава
 const grassSpots = findSpots(9000);
 const grassGeo = new THREE.PlaneGeometry(1.2, 1.1).translate(0, 0.55, 0);
-const grassMat = new THREE.MeshLambertMaterial({
-  map: makeGrassTexture(), alphaTest: 0.45, side: THREE.DoubleSide
-});
+const grassMat = new THREE.MeshLambertMaterial({ map: makeGrassTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
 addWind(grassMat, 0.12);
 const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassSpots.length);
 grassMesh.receiveShadow = true;
@@ -346,7 +467,6 @@ grassSpots.forEach((s, i) => {
 });
 scene.add(grassMesh);
 
-// цветы
 const flowerSpots = findSpots(350, 120);
 const flowerGeo = new THREE.IcosahedronGeometry(0.14, 0).translate(0, 0.5, 0);
 const flowerMat = new THREE.MeshLambertMaterial();
@@ -362,12 +482,12 @@ flowerSpots.forEach((s, i) => {
 });
 scene.add(flowerMesh);
 
-// ---------- светлячки-коллекционные огоньки ----------
+// ---------- светлячки (собираемые) ----------
 const glowTex = makeGlow(['rgba(255,250,170,1)', 'rgba(255,240,120,0.35)', 'rgba(255,230,100,0)']);
 const orbGeo = new THREE.SphereGeometry(0.12, 8, 6);
 const orbMat = new THREE.MeshBasicMaterial({ color: 0xfff6a8 });
-const orbSpotsRaw = findSpots(80, 120).filter(s => s.y > 0.3 && Math.hypot(s.x, s.z) > 10);
-const orbs = orbSpotsRaw.slice(0, 25).map(s => {
+const orbSpots = findSpots(80, 120).filter(s => s.y > 0.3 && Math.hypot(s.x, s.z) > 10).slice(0, TOTAL_ORBS);
+const orbs = orbSpots.map(s => {
   const g = new THREE.Group();
   g.add(new THREE.Mesh(orbGeo, orbMat));
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -381,9 +501,8 @@ const orbs = orbSpotsRaw.slice(0, 25).map(s => {
   return { g, glow, base: y, phase: rnd() * TAU, got: false };
 });
 const TOTAL = orbs.length;
-let collected = 0;
 
-// пыльца в воздухе
+// пыльца
 const DUST_N = 350;
 const dustPos = new Float32Array(DUST_N * 3);
 for (let i = 0; i < DUST_N; i++) {
@@ -393,16 +512,91 @@ for (let i = 0; i < DUST_N; i++) {
 }
 const dustGeo = new THREE.BufferGeometry();
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
-  color: 0xfff4d6, size: 0.085, transparent: true, opacity: 0.8, depthWrite: false
-}));
+const dustMat = new THREE.PointsMaterial({ color: 0xfff4d6, size: 0.085, transparent: true, opacity: 0.8, depthWrite: false });
+const dust = new THREE.Points(dustGeo, dustMat);
 dust.frustumCulled = false;
 scene.add(dust);
 
+// ---------- время суток и небо ----------
+// 1 мин реального времени = 1 час игрового (см. TIME_RATE)
+const KEYS = [
+  { h: 0,    top: 0x05080f, hor: 0x1a2238, bot: 0x0d1208, sun: 0x7f95d0, sunI: 0.35, hemiI: 0.42, star: 1 },
+  { h: 4.5,  top: 0x0a1028, hor: 0x2a2f4e, bot: 0x0d1208, sun: 0x7f95d0, sunI: 0.30, hemiI: 0.42, star: 1 },
+  { h: 6,    top: 0x3a5a94, hor: 0xf2906a, bot: 0x4a5a3a, sun: 0xffb070, sunI: 0.90, hemiI: 0.70, star: 0.2 },
+  { h: 8,    top: 0x5b9be0, hor: 0xcde9f5, bot: 0x3e5e2c, sun: 0xffe2a8, sunI: 1.90, hemiI: 1.00, star: 0 },
+  { h: 12,   top: 0x3f7fcf, hor: 0xd9ecf5, bot: 0x3e5e2c, sun: 0xfff1d0, sunI: 2.40, hemiI: 1.10, star: 0 },
+  { h: 16,   top: 0x4a8ad8, hor: 0xeee4c4, bot: 0x3e5e2c, sun: 0xffd58a, sunI: 2.00, hemiI: 1.00, star: 0 },
+  { h: 18,   top: 0x3a5a9a, hor: 0xff9050, bot: 0x4a4a30, sun: 0xff8a40, sunI: 0.90, hemiI: 0.60, star: 0.1 },
+  { h: 19.5, top: 0x1d2a55, hor: 0x7a4a5a, bot: 0x1d2414, sun: 0xff6a40, sunI: 0.25, hemiI: 0.45, star: 0.5 },
+  { h: 21,   top: 0x080c1c, hor: 0x1d2238, bot: 0x0d1208, sun: 0x7f95d0, sunI: 0.35, hemiI: 0.42, star: 1 },
+  { h: 24,   top: 0x05080f, hor: 0x1a2238, bot: 0x0d1208, sun: 0x7f95d0, sunI: 0.35, hemiI: 0.42, star: 1 }
+];
+const env = { top: new THREE.Color(), hor: new THREE.Color(), bot: new THREE.Color(), sun: new THREE.Color(), sunI: 1, hemiI: 1, star: 0 };
+const tmpC = new THREE.Color();
+function applyEnv(h) {
+  let i = 0;
+  while (i < KEYS.length - 2 && h > KEYS[i + 1].h) i++;
+  const a = KEYS[i], b = KEYS[i + 1];
+  const k = smooth(0, 1, clamp((h - a.h) / (b.h - a.h), 0, 1));
+  env.top.setHex(a.top).lerp(tmpC.setHex(b.top), k);
+  env.hor.setHex(a.hor).lerp(tmpC.setHex(b.hor), k);
+  env.bot.setHex(a.bot).lerp(tmpC.setHex(b.bot), k);
+  env.sun.setHex(a.sun).lerp(tmpC.setHex(b.sun), k);
+  env.sunI = a.sunI + (b.sunI - a.sunI) * k;
+  env.hemiI = a.hemiI + (b.hemiI - a.hemiI) * k;
+  env.star = a.star + (b.star - a.star) * k;
+}
+
+const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
+function updateSunMoon(h) {
+  // 6:00 — восход на востоке, 12:00 — зенит, 18:00 — закат на западе
+  const a = (h - 6) / 24 * TAU;
+  sunDir.set(Math.cos(a) * 0.8, Math.sin(a), 0.45).normalize();
+  moonDir.copy(sunDir).negate();
+}
+
+function applyLighting() {
+  const ld = sunDir.y > 0 ? sunDir : moonDir;
+  sunLight.target.position.set(player.x, 0, player.z);
+  sunLight.position.copy(sunLight.target.position).addScaledVector(ld, 140);
+  sunLight.color.copy(env.sun);
+  sunLight.intensity = env.sunI;
+  sunLight.castShadow = settings.shadows;
+
+  hemi.color.copy(env.hor).lerp(env.top, 0.4);
+  hemi.groundColor.copy(env.bot);
+  hemi.intensity = env.hemiI;
+
+  scene.fog.color.copy(env.hor);
+  skyMat.uniforms.topC.value.copy(env.top);
+  skyMat.uniforms.horC.value.copy(env.hor);
+  skyMat.uniforms.botC.value.copy(env.bot);
+  starsMat.opacity = env.star;
+
+  sunGlow.visible = sunDir.y > -0.12;
+  sunGlow.position.copy(camera.position).addScaledVector(sunDir, 380);
+  sunGlow.material.color.copy(env.sun);
+
+  moonGlow.visible = moonDir.y > 0.05 && env.star > 0.25;
+  moonGlow.position.copy(camera.position).addScaledVector(moonDir, 380);
+  moonGlow.material.opacity = env.star;
+}
+
+function periodName(h) {
+  if (h < 5) return 'Ночь';
+  if (h < 7) return 'Рассвет';
+  if (h < 17) return 'День';
+  if (h < 19) return 'Закат';
+  if (h < 21) return 'Сумерки';
+  return 'Ночь';
+}
+
 // ---------- игрок ----------
-const player = { x: 0, y: 1.7, z: 14, yaw: 2.2, pitch: 0 };
-let bobT = 0;
-let playing = false, introMode = true, locked = false, moving = false;
+const player = { x: 0, y: EYE, z: 14, feet: 0, yaw: 2.2, pitch: 0 };
+let vy = 0, grounded = true, jumpReq = false, bobT = 0, moving = false;
+let gameHour = 8;
+let collected = 0;
+let gameStarted = false;
 const keys = {};
 
 function canStand(x, z) {
@@ -416,8 +610,10 @@ function canStand(x, z) {
 }
 
 function look(dx, dy, k) {
-  player.yaw -= dx * k;
-  player.pitch = clamp(player.pitch - dy * k, -1.45, 1.45);
+  const s = settings.sens;
+  const inv = settings.invertY ? -1 : 1;
+  player.yaw -= dx * k * s;
+  player.pitch = clamp(player.pitch - dy * k * s * inv, -1.45, 1.45);
 }
 
 function updatePlayer(dt) {
@@ -441,24 +637,47 @@ function updatePlayer(dt) {
   if (canStand(player.x + dx, player.z)) player.x += dx;
   if (canStand(player.x, player.z + dz)) player.z += dz;
 
-  if (moving) bobT += dt * 8 * run;
-  const target = heightAt(player.x, player.z) + 1.7 + (moving ? Math.sin(bobT) * 0.05 : 0);
-  player.y += (target - player.y) * (1 - Math.exp(-dt * 12));
+  // прыжок и гравитация
+  const wasGrounded = grounded;
+  if (jumpReq && grounded) { vy = JUMP_V; grounded = false; }
+  jumpReq = false;
+  vy -= GRAV * dt;
+  player.feet += vy * dt;
+  const g = heightAt(player.x, player.z);
+  if (player.feet <= g || (wasGrounded && vy <= 0 && player.feet - g < 0.35)) {
+    player.feet = g; vy = 0; grounded = true;
+  } else {
+    grounded = false;
+  }
+
+  if (moving && grounded) bobT += dt * 8 * run;
+  const target = player.feet + EYE + (moving && grounded ? Math.sin(bobT) * 0.05 : 0);
+  player.y += (target - player.y) * (1 - Math.exp(-dt * (grounded ? 14 : 18)));
 }
 
 // ---------- ввод: клавиатура и мышь ----------
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Space' && !e.repeat && state === 'play') jumpReq = true;
+  if (e.code === 'Escape' && !e.repeat) {
+    if (state === 'play') pauseGame();
+    else if (state === 'pause') enterPlay();
+    else if (state === 'settings') closeSettings();
+  }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'play') pauseGame();
+});
 
+let locked = false;
 document.addEventListener('mousemove', e => {
   if (locked) look(e.movementX, e.movementY, 0.0022);
 });
 
-// ---------- ввод: сенсор (джойстик слева, обзор справа) ----------
+// ---------- ввод: сенсор ----------
 const joyEl = document.getElementById('joy');
 const knobEl = document.getElementById('knob');
 const joy = { x: 0, y: 0 };
@@ -467,64 +686,69 @@ let joyId = null, joyOrigin = { x: 0, y: 0 };
 let lookId = null, lastTouch = { x: 0, y: 0 };
 
 window.addEventListener('touchstart', (e) => {
-  if (!playing) return;
-  for (const t of e.changedTouches) {
-    if (t.clientX < window.innerWidth * 0.5 && joyId === null) {
-      joyId = t.identifier;
-      joyOrigin = { x: t.clientX, y: t.clientY };
-      joyEl.style.left = t.clientX + 'px';
-      joyEl.style.top = t.clientY + 'px';
+  if (state !== 'play') return;
+  for (const tch of e.changedTouches) {
+    if (tch.target && tch.target.closest && tch.target.closest('.ui')) continue;
+    if (tch.clientX < window.innerWidth * 0.5 && joyId === null) {
+      joyId = tch.identifier;
+      joyOrigin = { x: tch.clientX, y: tch.clientY };
+      joyEl.style.left = tch.clientX + 'px';
+      joyEl.style.top = tch.clientY + 'px';
       joyEl.style.display = 'block';
     } else if (lookId === null) {
-      lookId = t.identifier;
-      lastTouch = { x: t.clientX, y: t.clientY };
+      lookId = tch.identifier;
+      lastTouch = { x: tch.clientX, y: tch.clientY };
     }
   }
 }, { passive: true });
 
 window.addEventListener('touchmove', (e) => {
-  if (!playing) return;
+  if (state !== 'play') return;
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (t.identifier === joyId) {
-      const dx = t.clientX - joyOrigin.x, dy = t.clientY - joyOrigin.y;
+  for (const tch of e.changedTouches) {
+    if (tch.identifier === joyId) {
+      const dx = tch.clientX - joyOrigin.x, dy = tch.clientY - joyOrigin.y;
       const len = Math.hypot(dx, dy), k = len > JOY_R ? JOY_R / len : 1;
       joy.x = (dx * k) / JOY_R;
       joy.y = (dy * k) / JOY_R;
       knobEl.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    } else if (t.identifier === lookId) {
-      look(t.clientX - lastTouch.x, t.clientY - lastTouch.y, 0.005);
-      lastTouch = { x: t.clientX, y: t.clientY };
+    } else if (tch.identifier === lookId) {
+      look(tch.clientX - lastTouch.x, tch.clientY - lastTouch.y, 0.005);
+      lastTouch = { x: tch.clientX, y: tch.clientY };
     }
   }
 }, { passive: false });
 
 function endTouch(e) {
-  for (const t of e.changedTouches) {
-    if (t.identifier === joyId) {
+  for (const tch of e.changedTouches) {
+    if (tch.identifier === joyId) {
       joyId = null; joy.x = 0; joy.y = 0;
       joyEl.style.display = 'none';
       knobEl.style.transform = '';
     }
-    if (t.identifier === lookId) lookId = null;
+    if (tch.identifier === lookId) lookId = null;
   }
 }
 window.addEventListener('touchend', endTouch);
 window.addEventListener('touchcancel', endTouch);
 
-// ---------- меню, пауза, захват мыши ----------
-const overlay = document.getElementById('overlay');
-const startBtn = document.getElementById('startBtn');
-const ovText = document.getElementById('ovText');
-const ovTitle = overlay.querySelector('h1');
-const hud = document.getElementById('hud');
-const banner = document.getElementById('banner');
-const hint = document.getElementById('hint');
+// ---------- состояние и экраны ----------
+// state: 'menu' | 'settings' | 'play' | 'pause'
+let state = 'menu';
+let settingsFrom = 'menu';
+const $ = id => document.getElementById(id);
+const hud = $('hud'), hudClock = $('hudClock'), hudScore = $('hudScore');
+const banner = $('banner'), hint = $('hint');
+const jumpBtn = $('jumpBtn'), pauseBtn = $('pauseBtn');
 
-hint.textContent = isTouch
-  ? 'Слева — ходить · справа — смотреть'
-  : 'WASD — ходить · Shift — бежать · мышь — смотреть · Esc — пауза';
-setTimeout(() => { hint.style.opacity = 0; }, 10000);
+function setState(name) {
+  state = name;
+  document.body.dataset.state = name;
+  ['menu', 'settings', 'pause'].forEach(s => $(s).classList.toggle('show', s === name));
+  if (name !== 'play') joyEl.style.display = 'none';
+  if (name !== 'play' && locked) document.exitPointerLock();
+  updateMenuButtons();
+}
 
 function requestLock() {
   if (isTouch) return;
@@ -532,70 +756,156 @@ function requestLock() {
   if (p && p.catch) p.catch(() => {});
 }
 
-function updateHud() {
-  hud.textContent = collected < TOTAL
-    ? `✨ Светлячки: ${collected} / ${TOTAL}`
-    : '🌟 Лес озарён!';
+function updateMenuButtons() {
+  $('bPlay').textContent = gameStarted ? 'Продолжить' : 'Играть';
+  $('bNew').style.display = gameStarted ? '' : 'none';
 }
-updateHud();
+
+function showHint() {
+  hint.style.opacity = 1;
+  clearTimeout(showHint.t);
+  showHint.t = setTimeout(() => { hint.style.opacity = 0; }, 8000);
+}
+hint.textContent = isTouch
+  ? 'Слева — ходить · справа — смотреть · ПРЫЖОК — прыгнуть'
+  : 'WASD — ходить · Shift — бежать · Space — прыжок · Esc — пауза';
 
 function showBanner(text, ms) {
   banner.textContent = text;
   banner.style.opacity = 1;
-  clearTimeout(showBanner.timer);
-  showBanner.timer = setTimeout(() => { banner.style.opacity = 0; }, ms);
+  clearTimeout(showBanner.t);
+  showBanner.t = setTimeout(() => { banner.style.opacity = 0; }, ms);
 }
 
-startBtn.addEventListener('click', () => {
-  introMode = false;
-  playing = true;
-  overlay.style.display = 'none';
+function resetGame() {
+  gameHour = 8;
+  collected = 0;
+  orbs.forEach(o => { o.got = false; o.g.visible = true; });
+  player.x = 0; player.z = 14;
+  player.feet = heightAt(0, 14);
+  player.y = player.feet + EYE;
+  player.yaw = 2.2; player.pitch = 0;
+  vy = 0; grounded = true; jumpReq = false;
+  updateHud(true);
+}
+
+function enterPlay() {
+  if (!gameStarted) { resetGame(); gameStarted = true; }
+  setState('play');
   requestLock();
-});
+  showHint();
+}
+
+function pauseGame() {
+  if (state !== 'play') return;
+  setState('pause');
+}
+
+function openSettings(from) {
+  settingsFrom = from;
+  syncSettingsUI();
+  setState('settings');
+}
+
+function closeSettings() {
+  setState(settingsFrom === 'pause' ? 'pause' : 'menu');
+}
+
+// кнопки меню
+$('bPlay').addEventListener('click', enterPlay);
+$('bNew').addEventListener('click', () => { resetGame(); gameStarted = true; enterPlay(); });
+$('bSettings').addEventListener('click', () => openSettings('menu'));
+$('bResume').addEventListener('click', enterPlay);
+$('bPauseSettings').addEventListener('click', () => openSettings('pause'));
+$('bToMenu').addEventListener('click', () => setState('menu'));
+$('bBack').addEventListener('click', closeSettings);
+pauseBtn.addEventListener('click', pauseGame);
+jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); jumpReq = true; }, { passive: false });
 
 renderer.domElement.addEventListener('click', () => {
-  if (playing && !locked) requestLock();
+  if (state === 'play' && !locked) requestLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  if (!locked && playing && !isTouch) {
-    playing = false;
-    ovTitle.textContent = 'ПАУЗА';
-    ovText.textContent = 'Светлячки ждут. Нажми, чтобы вернуться в лес.';
-    startBtn.textContent = 'Продолжить';
-    overlay.style.display = 'flex';
-  }
+  if (!locked && state === 'play' && !isTouch) pauseGame();
 });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+// ---------- настройки ----------
+const sSens = $('sSens'), vSens = $('vSens');
+const sInvert = $('sInvert'), sShadows = $('sShadows');
+const sJump = $('sJump'), sTime = $('sTime');
+
+function applyJumpSide() {
+  jumpBtn.classList.toggle('left', settings.jumpSide === 'left');
+}
+
+function syncSettingsUI() {
+  sSens.value = settings.sens;
+  vSens.textContent = settings.sens.toFixed(1);
+  sInvert.classList.toggle('on', settings.invertY);
+  sShadows.classList.toggle('on', settings.shadows);
+  sJump.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === settings.jumpSide));
+  sTime.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === settings.timeMode));
+}
+
+sSens.addEventListener('input', () => {
+  settings.sens = Math.round(parseFloat(sSens.value) * 10) / 10;
+  vSens.textContent = settings.sens.toFixed(1);
+  saveSettings();
 });
+sInvert.addEventListener('click', () => {
+  settings.invertY = !settings.invertY;
+  saveSettings(); syncSettingsUI();
+});
+sShadows.addEventListener('click', () => {
+  settings.shadows = !settings.shadows;
+  saveSettings(); syncSettingsUI();
+});
+sJump.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  settings.jumpSide = b.dataset.v;
+  applyJumpSide(); saveSettings(); syncSettingsUI();
+}));
+sTime.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  settings.timeMode = b.dataset.v;
+  saveSettings(); syncSettingsUI();
+}));
+
+applyJumpSide();
+
+// ---------- HUD ----------
+let lastHudKey = '';
+function updateHud(force) {
+  const hh = Math.floor(gameHour), mm = Math.floor((gameHour - hh) * 60);
+  const key = hh + ':' + mm + ':' + collected;
+  if (!force && key === lastHudKey) return;
+  lastHudKey = key;
+  hudClock.textContent = `🕐 ${pad2(hh)}:${pad2(mm)} · ${periodName(gameHour)}`;
+  hudScore.textContent = collected < TOTAL ? `✨ Светлячки: ${collected} / ${TOTAL}` : '🌟 Лес озарён!';
+}
 
 // ---------- обновление мира ----------
 function updateOrbs(t) {
   for (const o of orbs) {
     if (o.got) continue;
     o.g.position.y = o.base + Math.sin(t * 1.4 + o.phase) * 0.25;
-    o.glow.scale.setScalar(2.1 + Math.sin(t * 3 + o.phase) * 0.35);
+    const night = env.star;
+    o.glow.scale.setScalar((2.1 + Math.sin(t * 3 + o.phase) * 0.35) * (1 + 0.6 * night));
+    o.glow.material.opacity = 0.55 + 0.45 * night;
     const d = Math.hypot(o.g.position.x - player.x, o.g.position.y - player.y, o.g.position.z - player.z);
-    if (playing && d < 2.2) {
+    if (state === 'play' && d < 2.2) {
       o.got = true;
       o.g.visible = false;
       collected++;
-      updateHud();
-      if (collected === TOTAL) {
-        showBanner('🌟 Лес озарён! Ты собрал все светлячки', 6000);
-      } else {
-        showBanner(`Светлячок ${collected} / ${TOTAL}`, 1200);
-      }
+      updateHud(true);
+      if (collected === TOTAL) showBanner('🌟 Лес озарён! Ты собрал все светлячки', 6000);
+      else showBanner(`Светлячок ${collected} / ${TOTAL}`, 1200);
     }
   }
 }
 
 function updateDust(t) {
+  dustMat.color.copy(env.sun).lerp(new THREE.Color(0xffffff), 0.6);
   for (let i = 0; i < DUST_N; i++) {
     const k = i * 3;
     dustPos[k + 1] += Math.sin(t * 0.6 + i) * 0.002;
@@ -611,31 +921,44 @@ function updateDust(t) {
 
 // ---------- цикл ----------
 const clock = new THREE.Clock();
-let t = 0;
+let clockT = 0;
 
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
-  t += dt;
-  windU.value = t;
+  clockT += dt;
+  windU.value = clockT;
 
-  if (playing) updatePlayer(dt);
-  else if (introMode) player.yaw += dt * 0.05;   // медленный обзор на стартовом экране
+  if (state === 'play') updatePlayer(dt);
+
+  const timeRunning = !(state === 'pause' || (state === 'settings' && settingsFrom === 'pause'));
+  if (timeRunning) gameHour = (gameHour + dt * TIME_RATE[settings.timeMode]) % 24;
+
+  const orbit = state === 'menu' || (state === 'settings' && settingsFrom === 'menu');
+  if (orbit) player.yaw += dt * 0.04;
+
+  applyEnv(gameHour);
+  updateSunMoon(gameHour);
 
   camera.position.set(player.x, player.y, player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
-
   sky.position.copy(camera.position);
-  sunLight.target.position.set(player.x, 0, player.z);
-  sunLight.position.copy(sunLight.target.position).addScaledVector(SUN_DIR, 140);
-  sunGlow.position.copy(camera.position).addScaledVector(SUN_DIR, 380);
 
-  updateOrbs(t);
-  updateDust(t);
+  applyLighting();
+  updateOrbs(clockT);
+  updateDust(clockT);
+  updateHud();
 
   renderer.render(scene, camera);
 }
 
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+updateMenuButtons();
 frame();
 </script>
 </body>
