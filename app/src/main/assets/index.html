@@ -46,6 +46,7 @@ body:not(.touch) .touch-only{display:none!important}
 #fireBtn:active{transform:scale(.94);background:rgba(255,90,70,.7)}
 #reloadBtn{right:28px;bottom:138px;width:60px;height:60px;border-radius:50%;font-weight:800;font-size:16px}
 #adsBtn{right:104px;bottom:150px;width:60px;height:60px;border-radius:50%;font-size:24px}
+#healBtn{right:104px;bottom:222px;width:60px;height:60px;border-radius:50%;font-size:34px;font-weight:800;color:#ff8a7a}
 #jumpBtn{right:134px;bottom:44px;width:74px;height:74px;border-radius:50%;font-weight:800;font-size:12px;letter-spacing:1px}
 #jumpBtn.left{right:auto;left:134px}
 #teams{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;font-size:20px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.6);z-index:5;pointer-events:none}
@@ -135,6 +136,7 @@ body[data-state="play"] #cross{display:block}
 <button class="ui touch-only" id="fireBtn">ОГОНЬ</button>
 <button class="ui touch-only" id="reloadBtn">R</button>
 <button class="ui touch-only" id="adsBtn">◎</button>
+<button class="ui touch-only" id="healBtn">+</button>
 <button class="ui touch-only" id="jumpBtn">ПРЫЖОК</button>
 <div id="joy"><div id="knob"></div></div>
 
@@ -696,41 +698,73 @@ buildBase(BASE_R, 0xd13a2c, tentRed);
 
 // ---------- солдаты ----------
 const SKIN = 0xc49a76;
-function makeCamoTex(base, spots) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 90; i++) {
-    g.fillStyle = spots[i % spots.length];
-    const x = rnd() * 256, y = rnd() * 256, rx = 8 + rnd() * 30, ry = 6 + rnd() * 18, rot = rnd() * TAU;
-    for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
-      g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, rot, 0, TAU); g.fill();
-    }
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function blobAt(g, x, y, rx, ry, rot) {
+  for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
+    g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, rot, 0, TAU); g.fill();
   }
+}
+// ткань: зернистость, ткацкое переплетение, потёртости и пыль
+function fabricTex(base, dark, light) {
+  const c = makeCanvas(256, 256), g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 3000; i++) {
+    g.fillStyle = rnd() < 0.5 ? dark : light;
+    g.globalAlpha = 0.1 + rnd() * 0.12;
+    g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1);
+  }
+  g.globalAlpha = 0.07; g.fillStyle = dark;
+  for (let y = 0; y < 256; y += 3) g.fillRect(0, y, 256, 1);
+  for (let i = 0; i < 18; i++) { g.globalAlpha = 0.16; g.fillStyle = light; blobAt(g, rnd() * 256, rnd() * 256, 8 + rnd() * 18, 5 + rnd() * 10, rnd() * TAU); }
+  for (let i = 0; i < 12; i++) { g.globalAlpha = 0.22; g.fillStyle = dark; blobAt(g, rnd() * 256, rnd() * 256, 4 + rnd() * 10, 3 + rnd() * 7, rnd() * TAU); }
+  g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const CAMO = {
-  W: makeCamoTex('#6d7656', ['#434a33', '#9ca287', '#2d3223', '#b7b59b']),
-  R: makeCamoTex('#7a6a4c', ['#4a3c28', '#a58f66', '#2c2418', '#c4b48e'])
-};
-function teamMats(camo, band, vest) {
+const BUMP = (() => {
+  const c = makeCanvas(128, 128), g = c.getContext('2d');
+  const id = g.createImageData(128, 128);
+  for (let i = 0; i < id.data.length; i += 4) { const v = 110 + rnd() * 110; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+  g.putImageData(id, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+})();
+const MEDKIT_TEX = (() => {
+  const c = makeCanvas(128, 128), g = c.getContext('2d');
+  g.fillStyle = '#d9d5c9'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#b3262a'; g.fillRect(50, 18, 28, 92); g.fillRect(18, 50, 92, 28);
+  g.fillStyle = '#8e8a80'; g.fillRect(0, 0, 128, 6); g.fillRect(0, 122, 128, 6);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const MK_GEO = new THREE.BoxGeometry(0.36, 0.16, 0.24);
+const MK_MAT = new THREE.MeshStandardMaterial({ map: MEDKIT_TEX, roughness: 0.55 });
+function teamMats(p) {
+  const mat = o => new THREE.MeshStandardMaterial(o);
   return {
-    camo: new THREE.MeshStandardMaterial({ map: camo, roughness: 0.95 }),
-    helmet: new THREE.MeshStandardMaterial({ map: camo, roughness: 0.6, metalness: 0.1 }),
-    vest: new THREE.MeshStandardMaterial({ color: vest, roughness: 0.85 }),
-    band: new THREE.MeshStandardMaterial({ color: band, roughness: 0.9, side: THREE.DoubleSide }),
-    gear: new THREE.MeshStandardMaterial({ color: 0x1d1f19, roughness: 0.9 }),
-    glove: new THREE.MeshStandardMaterial({ color: 0x181816, roughness: 0.95 }),
-    mask: new THREE.MeshStandardMaterial({ color: 0x2a2a25, roughness: 1 }),
-    skin: new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.7 }),
-    boot: new THREE.MeshStandardMaterial({ color: 0x1b1a17, roughness: 0.8 })
+    uni: mat({ map: fabricTex(p.uni, p.uniD, p.uniL), bumpMap: BUMP, bumpScale: 0.8, roughness: 0.92 }),
+    rig: mat({ map: fabricTex(p.rig, p.rigD, p.rigL), bumpMap: BUMP, bumpScale: 0.9, roughness: 0.88 }),
+    cover: mat({ map: fabricTex(p.helm, p.helmD, p.helmL), bumpMap: BUMP, bumpScale: 0.6, roughness: 0.85 }),
+    helmet: mat({ color: p.helmShell, roughness: 0.5, metalness: 0.25 }),
+    metal: mat({ color: 0x6a6f70, roughness: 0.38, metalness: 0.85 }),
+    plastic: mat({ color: p.plastic, roughness: 0.55 }),
+    gear: mat({ color: 0x23251f, roughness: 0.9 }),
+    gaiter: mat({ color: p.gaiter, roughness: 0.95 }),
+    glove: mat({ color: 0x35322a, roughness: 0.95 }),
+    boot: mat({ color: 0x2d2419, roughness: 0.7, metalness: 0.05 }),
+    skin: mat({ color: SKIN, roughness: 0.6 }),
+    eye: mat({ color: 0x15130f, roughness: 0.3 }),
+    band: mat({ color: p.band, roughness: 0.9, side: THREE.DoubleSide })
   };
 }
-const TEAM_MATS = { W: teamMats(CAMO.W, 0xf4f4f0, 0x3a4130), R: teamMats(CAMO.R, 0xc4262a, 0x3a2f22) };
+const TEAM_MATS = {
+  W: teamMats({ uni: '#5d6350', uniD: '#3b3f31', uniL: '#7b8067', rig: '#4b5040', rigD: '#2f3327', rigL: '#65694f', helm: '#4d5240', helmD: '#2e3226', helmL: '#6d7258', helmShell: 0x3d4234, plastic: 0x4a4c3c, gaiter: 0x3a3d30, band: 0xe9e7df }),
+  R: teamMats({ uni: '#6e6349', uniD: '#4a4130', uniL: '#8e8165', rig: '#5b4f3a', rigD: '#3b3227', rigL: '#7a6c50', helm: '#65593f', helmD: '#41392a', helmL: '#8a7c5c', helmShell: 0x4f4531, plastic: 0x5a4f3b, gaiter: 0x4a4030, band: 0xa53630 })
+};
 const rifleMetal = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.35, metalness: 0.7 });
 const rifleWood = new THREE.MeshStandardMaterial({ color: 0x6e4b2c, roughness: 0.65 });
 const FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffc864 });
@@ -738,16 +772,28 @@ const SOLDIER_GEO = {
   leg: new THREE.CapsuleGeometry(0.125, 0.55, 4, 8),
   torso: new THREE.CapsuleGeometry(0.2, 0.42, 4, 10),
   arm: new THREE.CapsuleGeometry(0.068, 0.42, 4, 8),
+  knee: new THREE.BoxGeometry(0.14, 0.13, 0.05),
   head: new THREE.SphereGeometry(0.125, 16, 12),
   mask: new THREE.SphereGeometry(0.133, 16, 10, 0, TAU, Math.PI * 0.45, Math.PI * 0.38),
+  eye: new THREE.SphereGeometry(0.017, 8, 6),
   helm: new THREE.SphereGeometry(0.2, 18, 12, 0, TAU, 0, Math.PI * 0.52),
-  boot: new THREE.BoxGeometry(0.23, 0.14, 0.34),
+  cover: new THREE.SphereGeometry(0.213, 18, 12, 0, TAU, 0, Math.PI * 0.5),
+  rim: new THREE.CylinderGeometry(0.205, 0.205, 0.03, 18),
+  nvg: new THREE.BoxGeometry(0.075, 0.03, 0.05),
+  chin: new THREE.BoxGeometry(0.012, 0.12, 0.02),
+  boot: new THREE.BoxGeometry(0.22, 0.15, 0.34),
   pack: new THREE.BoxGeometry(0.32, 0.38, 0.14),
   vest: new THREE.BoxGeometry(0.42, 0.44, 0.27),
-  pouch: new THREE.BoxGeometry(0.1, 0.09, 0.05),
+  strap: new THREE.BoxGeometry(0.07, 0.1, 0.03),
+  belt: new THREE.CylinderGeometry(0.205, 0.205, 0.07, 18, 1, true),
+  buckle: new THREE.BoxGeometry(0.06, 0.05, 0.02),
+  pouch: new THREE.BoxGeometry(0.085, 0.13, 0.05),
+  flap: new THREE.BoxGeometry(0.089, 0.035, 0.056),
+  grenade: new THREE.BoxGeometry(0.09, 0.1, 0.06),
+  canteen: new THREE.CylinderGeometry(0.045, 0.045, 0.12, 12),
   band: new THREE.CylinderGeometry(0.083, 0.083, 0.09, 16, 1, true),
   glove: new THREE.SphereGeometry(0.058, 10, 8),
-  neck: new THREE.CylinderGeometry(0.07, 0.08, 0.12, 10),
+  neck: new THREE.CylinderGeometry(0.075, 0.09, 0.14, 12),
   flash: new THREE.SphereGeometry(0.09, 8, 6)
 };
 
@@ -773,32 +819,61 @@ function makeRifle() {
 function makeSoldier(team) {
   const M = TEAM_MATS[team];
   const root = new THREE.Group();
+  root.scale.setScalar(0.95);
   const body = new THREE.Group(); root.add(body);
   const legs = [-0.13, 0.13].map(x => {
     const p = new THREE.Group(); p.position.set(x, 0.92, 0);
-    const l = new THREE.Mesh(SOLDIER_GEO.leg, M.camo); l.position.y = -0.4; l.castShadow = true;
+    const l = new THREE.Mesh(SOLDIER_GEO.leg, M.uni); l.position.y = -0.4; l.castShadow = true;
+    const kn = new THREE.Mesh(SOLDIER_GEO.knee, M.rig); kn.position.set(0, -0.3, -0.13);
     const b = new THREE.Mesh(SOLDIER_GEO.boot, M.boot); b.position.set(0, -0.82, 0.03); b.castShadow = true;
-    p.add(l, b); body.add(p); return p;
+    p.add(l, kn, b); body.add(p); return p;
   });
-  const torso = new THREE.Mesh(SOLDIER_GEO.torso, M.camo);
+  const torso = new THREE.Mesh(SOLDIER_GEO.torso, M.uni);
   torso.position.y = 1.2; torso.scale.set(1, 1, 0.85); torso.castShadow = true;
-  const vest = new THREE.Mesh(SOLDIER_GEO.vest, M.vest); vest.position.y = 1.27; vest.castShadow = true;
-  const pack = new THREE.Mesh(SOLDIER_GEO.pack, M.gear); pack.position.set(0, 1.3, 0.2); pack.castShadow = true;
-  body.add(torso, vest, pack);
-  for (const [x, y] of [[-0.1, 1.2], [0.1, 1.2], [0, 1.02]]) {
-    const pc = new THREE.Mesh(SOLDIER_GEO.pouch, M.gear); pc.position.set(x, y, -0.16); body.add(pc);
+  const belt = new THREE.Mesh(SOLDIER_GEO.belt, M.gear); belt.position.y = 1.02;
+  const buckle = new THREE.Mesh(SOLDIER_GEO.buckle, M.metal); buckle.position.set(0, 1.02, -0.2);
+  const vest = new THREE.Mesh(SOLDIER_GEO.vest, M.rig); vest.position.y = 1.27; vest.castShadow = true;
+  body.add(torso, belt, buckle, vest);
+  for (const x of [-0.13, 0.13]) { const st = new THREE.Mesh(SOLDIER_GEO.strap, M.rig); st.position.set(x, 1.45, -0.02); body.add(st); }
+  // подсумки качаются при ходьбе
+  const pouchG = new THREE.Group(); pouchG.position.set(0, 1.25, 0); body.add(pouchG);
+  for (const x of [-0.12, -0.04, 0.04]) {
+    const pb = new THREE.Mesh(SOLDIER_GEO.pouch, M.rig); pb.position.set(x, -0.03, -0.165);
+    const pf = new THREE.Mesh(SOLDIER_GEO.flap, M.rig); pf.position.set(x, 0.05, -0.17);
+    const pk = new THREE.Mesh(SOLDIER_GEO.buckle, M.metal); pk.position.set(x, 0.05, -0.2);
+    pouchG.add(pb, pf, pk);
   }
-  const neck = new THREE.Mesh(SOLDIER_GEO.neck, M.skin); neck.position.y = 1.6; body.add(neck);
+  const gr = new THREE.Mesh(SOLDIER_GEO.grenade, M.gear); gr.position.set(0.15, -0.14, -0.15);
+  pouchG.add(gr);
+  // фляга на поясе
+  const canteenG = new THREE.Group(); canteenG.position.set(-0.23, 1.0, -0.02); body.add(canteenG);
+  const cn = new THREE.Mesh(SOLDIER_GEO.canteen, M.plastic); cn.rotation.x = Math.PI / 2; cn.castShadow = true;
+  canteenG.add(cn);
+  // рюкзак
+  const pack = new THREE.Mesh(SOLDIER_GEO.pack, M.gear); pack.position.set(0, 1.3, 0.2); pack.castShadow = true;
+  body.add(pack);
+  // шея, маска-бафф, лицо
+  const gaiter = new THREE.Mesh(SOLDIER_GEO.neck, M.gaiter); gaiter.position.y = 1.58;
   const head = new THREE.Mesh(SOLDIER_GEO.head, M.skin); head.position.y = 1.73; head.castShadow = true;
-  const mask = new THREE.Mesh(SOLDIER_GEO.mask, M.mask); mask.position.y = 1.73;
-  const helm = new THREE.Mesh(SOLDIER_GEO.helm, M.helmet); helm.position.y = 1.79; helm.castShadow = true;
-  body.add(head, mask, helm);
+  const mask = new THREE.Mesh(SOLDIER_GEO.mask, M.gaiter); mask.position.y = 1.73;
+  body.add(gaiter, head, mask);
+  for (const x of [-0.045, 0.045]) { const ey = new THREE.Mesh(SOLDIER_GEO.eye, M.eye); ey.position.set(x, 1.76, -0.118); body.add(ey); }
+  // каска с чехлом, креплением для ПНВ и ремешком
+  const helmG = new THREE.Group(); helmG.position.set(0, 1.79, 0); body.add(helmG);
+  const shell = new THREE.Mesh(SOLDIER_GEO.helm, M.helmet); shell.castShadow = true;
+  const cover = new THREE.Mesh(SOLDIER_GEO.cover, M.cover); cover.position.y = 0.005; cover.castShadow = true;
+  const rim = new THREE.Mesh(SOLDIER_GEO.rim, M.gear); rim.position.y = -0.005;
+  const nvg = new THREE.Mesh(SOLDIER_GEO.nvg, M.metal); nvg.position.set(0, 0.12, -0.13);
+  const chinL = new THREE.Mesh(SOLDIER_GEO.chin, M.gear); chinL.position.set(-0.15, -0.06, -0.07);
+  const chinR = new THREE.Mesh(SOLDIER_GEO.chin, M.gear); chinR.position.set(0.15, -0.06, -0.07);
+  helmG.add(shell, cover, rim, nvg, chinL, chinR);
+  // руки и перчатки, повязка команды на левой руке
   const armR = new THREE.Group(); armR.position.set(0.27, 1.5, 0);
-  const armRm = new THREE.Mesh(SOLDIER_GEO.arm, M.camo); armRm.position.y = -0.25; armRm.castShadow = true;
+  const armRm = new THREE.Mesh(SOLDIER_GEO.arm, M.uni); armRm.position.y = -0.25; armRm.castShadow = true;
   const gloveR = new THREE.Mesh(SOLDIER_GEO.glove, M.glove); gloveR.position.y = -0.53;
   armR.add(armRm, gloveR);
   const armL = new THREE.Group(); armL.position.set(-0.27, 1.5, 0);
-  const armLm = new THREE.Mesh(SOLDIER_GEO.arm, M.camo); armLm.position.y = -0.25; armLm.castShadow = true;
+  const armLm = new THREE.Mesh(SOLDIER_GEO.arm, M.uni); armLm.position.y = -0.25; armLm.castShadow = true;
   const gloveL = new THREE.Mesh(SOLDIER_GEO.glove, M.glove); gloveL.position.y = -0.53;
   const band = new THREE.Mesh(SOLDIER_GEO.band, M.band); band.position.y = -0.2;
   armL.add(armLm, gloveL, band);
@@ -806,27 +881,58 @@ function makeSoldier(team) {
   const rifle = makeRifle();
   rifle.position.set(0.02, 1.42, -0.2);
   body.add(rifle);
-  return { team, root, body, legs, armL, armR, rifle, flash: rifle.userData.flash, head, helm, alive: true, hp: 100, fallT: 0, walkT: 0, lean: 0 };
+  return {
+    team, root, body, legs, armL, armR, rifle, flash: rifle.userData.flash, head, helm: shell,
+    alive: true, hp: 100, fallT: 0, walkT: 0, posing: false, gs: null,
+    gear: { pack, pouchG, canteenG, helmG }
+  };
 }
 
 // анимация солдата: шаг, наклон, падение
+// анимация солдата: шаг, пружинящее снаряжение, падение
 function animateSoldier(s, dt, moveAmt) {
   s.walkT += dt * (4 + moveAmt * 3);
   const sw = Math.sin(s.walkT) * 0.75 * moveAmt;
   s.legs[0].rotation.x = sw;
   s.legs[1].rotation.x = -sw;
-  s.body.position.y = Math.abs(Math.cos(s.walkT)) * 0.04 * moveAmt;
+  s.body.position.y = Math.abs(Math.cos(s.walkT)) * 0.035 * moveAmt;
   s.body.rotation.z = Math.sin(s.walkT) * 0.02 * moveAmt;
-  s.armR.rotation.x += (1.35 - s.armR.rotation.x) * Math.min(1, dt * 10);
-  s.armL.rotation.x += (1.2 - s.armL.rotation.x) * Math.min(1, dt * 10);
+  if (!s.posing) {
+    const w = Math.min(1, dt * 10);
+    s.armR.rotation.x += (1.35 - s.armR.rotation.x) * w;
+    s.armL.rotation.x += (1.2 - s.armL.rotation.x) * w;
+    s.armL.rotation.z += (0 - s.armL.rotation.z) * w;
+    s.armR.rotation.z += (0 - s.armR.rotation.z) * w;
+    if (s.alive) s.body.rotation.x += (0 - s.body.rotation.x) * Math.min(1, dt * 6);
+  }
   s.flashT = Math.max(0, (s.flashT || 0) - dt);
   s.flash.visible = s.flashT > 0;
+  // снаряжение отстаёт и пружинит при ходьбе
+  const gs = s.gs || (s.gs = { px: 0, vpx: 0, pz: 0, vpz: 0 });
+  const dX = -Math.sin(s.walkT * 2) * 0.05 * moveAmt, dZ = Math.sin(s.walkT) * 0.06 * moveAmt;
+  gs.vpx += ((dX - gs.px) * 60 - gs.vpx * 7) * dt; gs.px += gs.vpx * dt;
+  gs.vpz += ((dZ - gs.pz) * 60 - gs.vpz * 7) * dt; gs.pz += gs.vpz * dt;
+  const g = s.gear;
+  g.pack.rotation.x = gs.px * 0.8; g.pack.rotation.z = gs.pz * 0.6;
+  g.pouchG.rotation.z = gs.pz * 1.1; g.pouchG.rotation.x = gs.px * 0.7;
+  g.canteenG.rotation.z = gs.pz * 2.2; g.canteenG.rotation.x = gs.px * 2.4;
+  g.helmG.rotation.x = gs.px * 0.35; g.helmG.rotation.z = gs.pz * 0.3;
   if (!s.alive) {
     s.fallT = Math.min(1, s.fallT + dt * 1.6);
     const e = 1 - Math.pow(1 - s.fallT, 3);
     s.body.rotation.x = -Math.PI / 2 * e;
     s.body.position.y = 0.2 * (1 - e);
   }
+}
+// поза лечения: левая рука держит аптечку у груди, правая делает перевязку
+function healPose(s, k, dt) {
+  const w = Math.min(1, dt * 7);
+  s.armL.rotation.x += (1.9 - s.armL.rotation.x) * w;
+  s.armL.rotation.z += (0.45 - s.armL.rotation.z) * w;
+  s.armR.rotation.x += (1.75 + Math.sin(k * TAU * 4) * 0.12 - s.armR.rotation.x) * w;
+  s.armR.rotation.z += (-0.2 - s.armR.rotation.z) * w;
+  s.body.rotation.x += (0.14 - s.body.rotation.x) * w;
+  s.rifle.rotation.x += (-0.5 - s.rifle.rotation.x) * w;
 }
 
 // ---------- звук (синтез WebAudio) ----------
@@ -1035,6 +1141,7 @@ function respawnBot(b) {
   b.s.alive = true; b.s.hp = 100; b.s.fallT = 0;
   b.s.body.rotation.x = 0; b.s.body.position.y = 0;
   b.s.root.visible = true;
+  b.healing = false; b.healP = 0;
   pickGoal(b);
 }
 
@@ -1130,6 +1237,7 @@ function updateBullets(dt) {
 function damageUnit(u, dmg, head, shooter) {
   if (!u.alive) return;
   u.hp = Math.max(0, u.hp - dmg);
+  if (u.healing) u.healing = false;
   u.hurtT = 0.5;
   if (u.isPlayer) {
     player.hitFlash = 1; player.noHitT = 0;
@@ -1179,6 +1287,24 @@ function updateBot(b, dt) {
   if (sees) b.seen = Math.min(1.5, b.seen + dt * 2);
   else b.seen = Math.max(0, b.seen - dt * 0.6);
   const engaged = !!target && (b.seen > 0.5 || b.hurtT > 0);
+  if (!engaged && b.hp < 55 && !b.healing) {
+    const mk = nearestMedkit(b.pos, 40);
+    if (mk) {
+      if (Math.hypot(mk.pos.x - b.pos.x, mk.pos.z - b.pos.z) < MEDKIT_RANGE) tryHeal(b);
+      else { b.goal.x = mk.pos.x; b.goal.z = mk.pos.z; b.goalT = 1; }
+    }
+  }
+  if (b.healing) {
+    updateHeal(b, dt);
+    s.posing = true;
+    animateSoldier(s, dt, 0);
+    healPose(s, b.healP, dt);
+    b.vx = 0; b.vz = 0;
+    s.root.position.copy(b.pos);
+    s.root.rotation.y = b.yaw;
+    return;
+  }
+  s.posing = false;
   b.hurtT = Math.max(0, b.hurtT - dt);
   b.strafeT -= dt;
   if (b.strafeT <= 0) { b.strafe = -b.strafe; b.strafeT = rr(2, 4); }
@@ -1318,20 +1444,34 @@ function setSeg(m, a, b, r) {
   m.scale.set(r, Math.max(0.001, len), r);
 }
 const vmArm = {
-  uR: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.camo), fR: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.camo),
-  uL: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.camo), fL: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.camo),
-  sR: new THREE.Mesh(UNIT_SPHERE, TEAM_MATS.W.camo), sL: new THREE.Mesh(UNIT_SPHERE, TEAM_MATS.W.camo),
+  uR: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.uni), fR: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.uni),
+  uL: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.uni), fL: new THREE.Mesh(LIMB_GEO, TEAM_MATS.W.uni),
+  sR: new THREE.Mesh(UNIT_SPHERE, TEAM_MATS.W.uni), sL: new THREE.Mesh(UNIT_SPHERE, TEAM_MATS.W.uni),
   hR: new THREE.Mesh(UNIT_SPHERE, TEAM_MATS.W.glove), hL: new THREE.Mesh(UNIT_SPHERE, TEAM_MATS.W.glove),
   band: new THREE.Mesh(BAND_GEO, TEAM_MATS.W.band)
 };
 for (const k in vmArm) { vmArm[k].castShadow = false; vmArm[k].frustumCulled = false; camera.add(vmArm[k]); }
 const _hR = new THREE.Vector3(), _hL = new THREE.Vector3(), _eR = new THREE.Vector3(), _eL = new THREE.Vector3();
-const _bp = new THREE.Vector3(), _bd = new THREE.Vector3();
+const _bp = new THREE.Vector3(), _bd = new THREE.Vector3(), _wig = new THREE.Vector3();
+const HEAL_RIFLE = new THREE.Vector3(0.24, -0.36, -0.46);
+const HEAL_HAND_R = new THREE.Vector3(0.02, -0.2, -0.34);
+const MED_L = new THREE.Vector3(-0.1, -0.2, -0.37);
+let vmHealK = 0;
+const vmMedkit = new THREE.Mesh(MK_GEO, MK_MAT);
+vmMedkit.scale.setScalar(0.62); vmMedkit.frustumCulled = false;
+camera.add(vmMedkit);
 function updateArms() {
   const vis = player.alive;
   for (const k in vmArm) vmArm[k].visible = vis;
   _hR.copy(GRIP_R).applyMatrix4(vmRifle.matrix);
   _hL.copy(FORE_L).applyMatrix4(vmRifle.matrix);
+  if (vmHealK > 0.001) {
+    const t = performance.now() * 0.007;
+    _hR.lerp(HEAL_HAND_R, vmHealK);
+    _hR.x += Math.cos(t) * 0.016 * vmHealK;
+    _hR.y += Math.sin(t * 2) * 0.01 * vmHealK;
+    _hL.lerp(MED_L, vmHealK);
+  }
   _eR.addVectors(SH_R, _hR).multiplyScalar(0.5).add(OUT_R);
   _eL.addVectors(SH_L, _hL).multiplyScalar(0.5).add(OUT_L);
   setSeg(vmArm.uR, SH_R, _eR, 0.062);
@@ -1345,10 +1485,14 @@ function updateArms() {
   _bp.lerpVectors(SH_L, _eL, 0.45);
   _bd.subVectors(_eL, SH_L).normalize().multiplyScalar(0.035);
   setSeg(vmArm.band, _bp.clone().sub(_bd), _bp.clone().add(_bd), 0.072);
+  vmMedkit.visible = vis && vmHealK > 0.05;
+  vmMedkit.position.copy(_hL);
+  vmMedkit.rotation.set(-0.4, 0.25, 0.2);
 }
 function updateViewmodel(dt) {
   const p = player;
   vmRifle.visible = p.alive;
+  vmHealK += ((p.healing ? 1 : 0) - vmHealK) * Math.min(1, dt * 5);
   const moveAmt = p.onGround ? clamp(Math.hypot(p.vel.x, p.vel.z) / MOVE_SPEED, 0, 1) : 0;
   bobT += dt * 7 * moveAmt;
   vmKick *= Math.exp(-dt * 12);
@@ -1362,10 +1506,11 @@ function updateViewmodel(dt) {
   const reloadWant = p.reloadT > 0 ? Math.sin(rp * Math.PI) * 0.5 : 0;
   reloadTilt += (reloadWant - reloadTilt) * Math.min(1, dt * 8);
   vmRifle.position.lerpVectors(VM_HIP, VM_ADS, p.ads);
+  vmRifle.position.lerp(HEAL_RIFLE, vmHealK);
   vmRifle.position.x += swayX + Math.cos(bobT * 0.5) * 0.006 * moveAmt;
   vmRifle.position.y += swayY + Math.sin(bobT) * 0.006 * moveAmt - vmKick * 0.01;
   vmRifle.position.z += vmKick * 0.03;
-  vmRifle.rotation.set(vmKick * 0.07 + reloadTilt * 0.6 + swayY * 0.5, 0, reloadTilt * 0.7 + swayX * 0.6);
+  vmRifle.rotation.set(vmKick * 0.07 + reloadTilt * 0.6 + swayY * 0.5 - vmHealK * 0.55, 0, reloadTilt * 0.7 + swayX * 0.6);
   vmRifle.userData.flash.visible = p.flashT > 0;
   vmRifle.updateMatrix();
   updateArms();
@@ -1374,6 +1519,7 @@ function updateViewmodel(dt) {
 // ---------- игрок ----------
 player.noHitT = 99;
 player.bob = 0;
+player.healing = false; player.healP = 0; player.healFrom = 0;
 const kb = { f: 0, s: 0, sprint: false };
 const jy = { f: 0, s: 0 };
 const input = { fire: false, ads: false, adsTog: false, jumpQ: false };
@@ -1392,11 +1538,12 @@ function respawnPlayer() {
   player.ammo = MAG; player.reserve = MAX_RES; player.reloadT = 0; player.fireT = 0;
   player.yaw = yawTo(BASE_R.x - BASE_W.x, BASE_R.z - BASE_W.z); player.pitch = 0; player.recoil = 0;
   player.respawnT = 0; player.ads = 0; player.onGround = true;
+  player.healing = false; player.healP = 0;
   onPlayerHp(); updateAmmoHud();
 }
 function startReload() {
   const p = player;
-  if (!p.alive || p.reloadT > 0 || p.ammo >= MAG || p.reserve <= 0) return;
+  if (!p.alive || p.healing || p.reloadT > 0 || p.ammo >= MAG || p.reserve <= 0) return;
   p.reloadT = RELOAD_T;
   sfxReload(0);
 }
@@ -1407,7 +1554,7 @@ function finishReload() {
 }
 function playerFire() {
   const p = player;
-  if (!p.alive || !roundActive || p.reloadT > 0 || p.fireT > 0) return;
+  if (!p.alive || !roundActive || p.healing || p.reloadT > 0 || p.fireT > 0) return;
   if (p.ammo <= 0) { startReload(); return; }
   p.ammo--; p.fireT = 0.095;
   const adsOn = input.ads || input.adsTog;
@@ -1437,7 +1584,7 @@ function updatePlayer(dt) {
   const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   const adsOn = input.ads || input.adsTog;
   const sprint = kb.sprint && fIn > 0.5 && !adsOn;
-  const sp = adsOn ? ADS_SPEED : sprint ? SPRINT_SPEED : MOVE_SPEED;
+  const sp = (p.healing ? 0.3 : 1) * (adsOn ? ADS_SPEED : sprint ? SPRINT_SPEED : MOVE_SPEED);
   const acc = Math.min(1, dt * 12);
   p.vel.x += (wx * sp - p.vel.x) * acc;
   p.vel.z += (wz * sp - p.vel.z) * acc;
@@ -1456,6 +1603,7 @@ function updatePlayer(dt) {
   const moveAmt = p.onGround ? clamp(Math.hypot(p.vel.x, p.vel.z) / MOVE_SPEED, 0, 1) : 0;
   p.bob = Math.sin(bobT * 2) * 0.012 * moveAmt;
 
+  updateHeal(p, dt);
   if (input.fire) playerFire();
   p.fireT -= dt;
   if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) finishReload(); }
@@ -1464,7 +1612,7 @@ function updatePlayer(dt) {
   p.recoil *= Math.exp(-dt * 9);
   p.hitFlash = Math.max(0, p.hitFlash - dt * 1.8);
   p.noHitT += dt;
-  if (p.noHitT > 4 && p.hp < 100) { p.hp = Math.min(100, p.hp + 14 * dt); onPlayerHp(); }
+  if (p.noHitT > 4 && p.hp < 100 && !p.healing) { p.hp = Math.min(100, p.hp + 14 * dt); onPlayerHp(); }
   const fovT = 72 + (50 - 72) * p.ads;
   if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
 }
@@ -1499,6 +1647,7 @@ function startRound() {
   score.W = 0; score.R = 0; roundT = ROUND_TIME; roundActive = true; roundOver = false;
   clearTimeout(pendingResult);
   clearDrones();
+  resetMedkits();
   for (let i = bullets.length - 1; i >= 0; i--) releaseBullet(i);
   respawnPlayer();
   player.kills = 0; player.deaths = 0;
@@ -1607,6 +1756,7 @@ window.addEventListener('keydown', e => {
   if (state !== 'play') return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) input.jumpQ = true; }
   if (e.code === 'KeyR' && !e.repeat) startReload();
+  if (e.code === 'KeyE' && !e.repeat) tryHeal(player);
   if ((e.code === 'KeyF' || e.code === 'KeyV') && !e.repeat) input.adsTog = !input.adsTog;
   if (e.code === 'Escape') pauseGame();
 });
@@ -1691,6 +1841,7 @@ bindHold($('fireBtn'), () => { input.fire = true; }, () => { input.fire = false;
 $('jumpBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play') input.jumpQ = true; });
 $('reloadBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play') startReload(); });
 $('adsBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play') input.adsTog = !input.adsTog; });
+$('healBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play') tryHeal(player); });
 $('pauseBtn').addEventListener('click', () => pauseGame());
 document.body.style.touchAction = 'none';
 
@@ -1874,6 +2025,60 @@ function updateFx(dt) {
   }
 }
 
+// ---------- аптечки ----------
+const MEDKIT_DUR = 2.6, MEDKIT_HEAL = 60, MEDKIT_RANGE = 2.4, MEDKIT_RESPAWN = 35;
+const medkits = [];
+{
+  const spots = findSpots(16, 150).filter(sp => !pointSolid(sp.x, sp.y + 0.4, sp.z)).slice(0, 7);
+  for (const sp of spots) {
+    const m = new THREE.Mesh(MK_GEO, MK_MAT);
+    m.position.set(sp.x, sp.y + 0.09, sp.z); m.rotation.y = rnd() * TAU;
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    medkits.push({ mesh: m, pos: new THREE.Vector3(sp.x, sp.y, sp.z), active: true, respawn: 0 });
+  }
+}
+function nearestMedkit(pos, range) {
+  let best = null, bd = range;
+  for (const m of medkits) {
+    if (!m.active) continue;
+    const d = Math.hypot(m.pos.x - pos.x, m.pos.z - pos.z);
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+function resetMedkits() {
+  for (const m of medkits) { m.active = true; m.respawn = 0; m.mesh.visible = true; }
+}
+function updateMedkits(dt) {
+  for (const m of medkits) {
+    if (!m.active) { m.respawn -= dt; if (m.respawn <= 0) m.active = true; }
+    m.mesh.visible = m.active;
+  }
+}
+function sfxHeal() {
+  tone(520, 'sine', 0.12, 0.15);
+  tone(700, 'sine', 0.12, 0.12, 0.14);
+}
+function tryHeal(u) {
+  if (!u.alive || u.healing || u.hp >= 100) return false;
+  const m = nearestMedkit(u.pos, MEDKIT_RANGE);
+  if (!m) return false;
+  m.active = false; m.respawn = MEDKIT_RESPAWN; m.mesh.visible = false;
+  u.healing = true; u.healP = 0; u.healFrom = u.hp;
+  if (u.isPlayer) sfxHeal();
+  return true;
+}
+function updateHeal(u, dt) {
+  if (!u.healing) return;
+  u.healP = Math.min(1, u.healP + dt / MEDKIT_DUR);
+  const k = u.healP;
+  const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  u.hp = Math.min(100, u.healFrom + MEDKIT_HEAL * e);
+  if (u.isPlayer) onPlayerHp(); else u.s.hp = u.hp;
+  if (u.healP >= 1) u.healing = false;
+}
+
 // ---------- камера в меню ----------
 let orbitA = 0;
 function updateCameraMenu(dt) {
@@ -1915,6 +2120,7 @@ function frame(now) {
     checkRound(dt);
     updateBullets(dt);
     updateDrones(dt);
+    updateMedkits(dt);
     updateViewmodel(dt);
     updateCameraPlay();
     updateHud();
