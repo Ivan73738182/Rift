@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.ivan.forest"
+    namespace = "com.ivan.rift"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.ivan.forest"
+        applicationId = "com.ivan.rift"
         minSdk = 24
         targetSdk = 34
         versionCode = 1

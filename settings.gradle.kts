@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ForestGame"
+rootProject.name = "Rift"
 include(":app")
